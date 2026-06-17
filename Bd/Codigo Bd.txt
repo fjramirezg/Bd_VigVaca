@@ -1,0 +1,259 @@
+-- ========================================
+-- BASE DE DATOS: VigVaca
+-- ========================================
+
+CREATE DATABASE vigvaca CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE vigvaca;
+
+-- ========================================
+-- TABLAS BASE / CATÁLOGOS
+-- ========================================
+
+CREATE TABLE catalogos (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tipo_catalogo VARCHAR(50) NOT NULL,       -- ej: 'estado', 'motivo', 'tipo_alerta', 'tipo_evento', 'tipo_enfermedad'
+    nombre VARCHAR(100) NOT NULL,
+    descripcion TEXT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL
+);
+
+CREATE TABLE roles (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(50) NOT NULL UNIQUE,
+    descripcion TEXT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL
+);
+
+CREATE TABLE razas (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    descripcion TEXT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL
+);
+
+CREATE TABLE categorias (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    descripcion TEXT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL
+);
+
+CREATE TABLE especies (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    descripcion TEXT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL
+);
+
+-- ========================================
+-- USUARIOS Y ROLES
+-- ========================================
+
+CREATE TABLE usuarios (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    email VARCHAR(150) UNIQUE NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    telefono VARCHAR(20) NULL,
+    role_id BIGINT UNSIGNED,
+    remember_token VARCHAR(100) NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE SET NULL
+);
+
+CREATE TABLE permisos (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    descripcion TEXT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL
+);
+
+CREATE TABLE permisos_roles (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    role_id BIGINT UNSIGNED,
+    permiso_id BIGINT UNSIGNED,
+    FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE CASCADE,
+    FOREIGN KEY (permiso_id) REFERENCES permisos(id) ON DELETE CASCADE
+);
+
+-- ========================================
+-- GRANJAS Y USUARIOS
+-- ========================================
+
+CREATE TABLE granjas (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    ubicacion VARCHAR(255) NULL,
+    descripcion TEXT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL
+);
+
+CREATE TABLE usuario_granja (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    usuario_id BIGINT UNSIGNED,
+    granja_id BIGINT UNSIGNED,
+    FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (granja_id) REFERENCES granjas(id) ON DELETE CASCADE
+);
+
+-- ========================================
+-- ANIMALES Y DATOS RELACIONADOS
+-- ========================================
+
+CREATE TABLE animales (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    codigo_identificacion VARCHAR(50) UNIQUE NOT NULL,
+    nombre VARCHAR(100) NULL,
+    sexo ENUM('M', 'H') NOT NULL,
+    fecha_nacimiento DATE NULL,
+    raza_id BIGINT UNSIGNED,
+    categoria_id BIGINT UNSIGNED,
+    especie_id BIGINT UNSIGNED,
+    granja_id BIGINT UNSIGNED,
+    activo BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    FOREIGN KEY (raza_id) REFERENCES razas(id),
+    FOREIGN KEY (categoria_id) REFERENCES categorias(id),
+    FOREIGN KEY (especie_id) REFERENCES especies(id),
+    FOREIGN KEY (granja_id) REFERENCES granjas(id) ON DELETE CASCADE
+);
+
+-- ========================================
+-- DISPOSITIVOS Y MONITOREO
+-- ========================================
+
+CREATE TABLE dispositivos_gps (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    imei VARCHAR(20) UNIQUE NOT NULL,
+    modelo VARCHAR(100) NULL,
+    estado ENUM('activo','inactivo') DEFAULT 'activo',
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL
+);
+
+CREATE TABLE asignacion_dispositivo (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    dispositivo_id BIGINT UNSIGNED,
+    animal_id BIGINT UNSIGNED,
+    fecha_asignacion DATETIME NOT NULL,
+    fecha_retiro DATETIME NULL,
+    FOREIGN KEY (dispositivo_id) REFERENCES dispositivos_gps(id) ON DELETE CASCADE,
+    FOREIGN KEY (animal_id) REFERENCES animales(id) ON DELETE CASCADE
+);
+
+CREATE TABLE registros_sensores (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    dispositivo_id BIGINT UNSIGNED,
+    temperatura DECIMAL(5,2),
+    pulso DECIMAL(5,2),
+    latitud DECIMAL(10,6),
+    longitud DECIMAL(10,6),
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (dispositivo_id) REFERENCES dispositivos_gps(id) ON DELETE CASCADE
+);
+
+CREATE TABLE ubicaciones (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    animal_id BIGINT UNSIGNED,
+    latitud DECIMAL(10,6),
+    longitud DECIMAL(10,6),
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (animal_id) REFERENCES animales(id) ON DELETE CASCADE
+);
+
+-- ========================================
+-- ALERTAS Y EVENTOS
+-- ========================================
+
+CREATE TABLE alertas (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    animal_id BIGINT UNSIGNED,
+    tipo_alerta_id BIGINT UNSIGNED,
+    descripcion TEXT,
+    estado ENUM('pendiente','resuelta','cerrada') DEFAULT 'pendiente',
+    prioridad ENUM('alta','media','baja') DEFAULT 'media',
+    fecha_alerta TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (animal_id) REFERENCES animales(id) ON DELETE CASCADE,
+    FOREIGN KEY (tipo_alerta_id) REFERENCES catalogos(id)
+);
+
+CREATE TABLE eventos (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    animal_id BIGINT UNSIGNED,
+    tipo_evento_id BIGINT UNSIGNED,
+    descripcion TEXT NULL,
+    fecha_evento DATETIME NOT NULL,
+    FOREIGN KEY (animal_id) REFERENCES animales(id) ON DELETE CASCADE,
+    FOREIGN KEY (tipo_evento_id) REFERENCES catalogos(id)
+);
+
+-- ========================================
+-- HISTORIAL MÉDICO Y SALUD
+-- ========================================
+
+CREATE TABLE historial_medico (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    animal_id BIGINT UNSIGNED,
+    fecha_registro DATE NOT NULL,
+    observaciones TEXT NULL,
+    FOREIGN KEY (animal_id) REFERENCES animales(id) ON DELETE CASCADE
+);
+
+CREATE TABLE diagnosticos (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    historial_id BIGINT UNSIGNED,
+    tipo_enfermedad_id BIGINT UNSIGNED,
+    descripcion TEXT,
+    FOREIGN KEY (historial_id) REFERENCES historial_medico(id) ON DELETE CASCADE,
+    FOREIGN KEY (tipo_enfermedad_id) REFERENCES catalogos(id)
+);
+
+CREATE TABLE tratamientos (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    diagnostico_id BIGINT UNSIGNED,
+    medicamento VARCHAR(150) NOT NULL,
+    dosis VARCHAR(100) NULL,
+    duracion VARCHAR(50) NULL,
+    observaciones TEXT NULL,
+    FOREIGN KEY (diagnostico_id) REFERENCES diagnosticos(id) ON DELETE CASCADE
+);
+
+CREATE TABLE vacunas (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    descripcion TEXT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL
+);
+
+CREATE TABLE vacunaciones (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    animal_id BIGINT UNSIGNED,
+    vacuna_id BIGINT UNSIGNED,
+    fecha_aplicacion DATE NOT NULL,
+    dosis VARCHAR(100) NULL,
+    observaciones TEXT NULL,
+    FOREIGN KEY (animal_id) REFERENCES animales(id) ON DELETE CASCADE,
+    FOREIGN KEY (vacuna_id) REFERENCES vacunas(id)
+);
+
+-- ========================================
+-- PRODUCCIÓN
+-- ========================================
+
+CREATE TABLE produccion_lechera (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    animal_id BIGINT UNSIGNED,
+    fecha DATE NOT NULL,
+    cantidad DECIMAL(8,2) NOT NULL,
+    FOREIGN KEY (animal_id) REFERENCES animales(id) ON DELETE CASCADE
+);
